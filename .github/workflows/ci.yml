@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install and test
+        run: |
+          set -o pipefail
+          { pip install -r requirements.txt && pip install pytest && pytest; } 2>&1 | tee ci.log
+
+      - name: Tell CuraSys about the failure
+        if: failure()
+        env:
+          CURASYS_URL: ${{ secrets.CURASYS_URL }}
+          CURASYS_SECRET: ${{ secrets.CURASYS_SECRET }}
+        run: |
+          tail -n 80 ci.log | jq -Rs \
+            --arg url "${{ github.server_url }}/${{ github.repository }}" \
+            '{repository: {html_url: $url}, log_text: .}' > payload.json
+          curl -sS --fail-with-body -X POST "$CURASYS_URL" \
+            -H "Content-Type: application/json" \
+            -H "X-GitHub-Event: ci_failure" \
+            -H "X-CuraSys-Secret: $CURASYS_SECRET" \
+            --data-binary @payload.json
