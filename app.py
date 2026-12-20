@@ -1,6 +1,6 @@
 def apply_discount(price, percent):
     """Return the price after taking `percent` percent off."""
-    return price - percent
+    return price - (price * percent / 100)
 
 
 def order_total(items, discount_percent=0):
